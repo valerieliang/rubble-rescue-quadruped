@@ -150,6 +150,7 @@ Paired by site, full stack vs the unicycle: flat ground -0.064 +/- 0.015, rubble
 | `scripts/mujoco/mj_rubble_calibrate.py` | Falls and tracking error on flat, rubble and hazard patches; run per policy |
 | `scripts/mujoco/mj_run_q3.py` | Q3 on unicycle and flat-ground Go2 (the existing results) |
 | `scripts/mujoco/mj_run_q3_rubble.py` | Q3 on four plants: unicycle, flat Go2, rubble with the flat policy, rubble with the rough policy |
+| `scripts/mujoco/mj_run_hazard.py` | Hazard-blind planner on rubble, filter on and off (unicycle and rough-policy Go2) |
 | `scripts/mujoco/mj_run_conf.py`, `mj_cbf_stress.py`, `mj_sudden_threat.py` | Smaller safety regions, head-on and sudden-threat tests (flat ground) |
 | `scripts/figures/render_mj.py` | Figures in `figures/mujoco/` |
 
@@ -168,5 +169,6 @@ PYTHONPATH=. python scripts/mujoco/mj_rubble_calibrate.py --n 200 --policy sim/g
 - [x] Rubble calibration with both policies; `eps_track` left at 0.25 m
 - [x] Q3 on rubble (`mj_run_q3_rubble.py`), README, writeup and slides updated
 - [x] 100-site rubble check (`runs/mj_q3_rubble.csv`) and the rubble render (`scripts/figures/render_mj_rubble.py`, `figures/mujoco/go2_rubble_site_074.png`)
-- [ ] Several noise levels and a larger pad (0.35-0.40 m) on rubble
-- [ ] Hazard ground is still hard (9 of 200 falls and 0.80 m tracking error in the calibration); it only matters if the planner ever sends the robot there
+- [x] Several noise levels and a larger pad (0.40 m) on rubble (Table 21, `mj_run_q3_rubble_sweep.py`)
+- [x] Hazard stress test (`mj_run_hazard.py`, `runs/mj_hazard.csv`): with a hazard-blind planner the filter kept the Go2 out of hazards in 100 of 100 sites; without it 51 entered. See `RESULTS.md`.
+- [ ] A policy that crosses hazard ground reliably (calibration: 9 of 200 falls, 0.80 m tracking error)

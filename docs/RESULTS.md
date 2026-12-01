@@ -795,8 +795,16 @@ The abrupt case (an estimate appearing 1.5-6 m ahead of a robot at full speed) i
 
 On physical rubble (a heightfield, with a policy retrained on rough terrain) the filter again gave no violations in 100 sites, and the rough-trained Go2 did not fall, while the flat-trained policy fell in 42 of 100 episodes (Tables 19-20); this held at noise of 1.0 and 2.0 m and with a 0.40 m pad (Table 21), though the robot stays about 2.4 m from survivors, so the pad is never close to binding; shrinking the margins (confidence 0.01, no pad) still gave no violations, which only appeared once `d_clear` itself was cut to 0.4 m or less (Table 22); the Go2's score gap to the unicycle is the same on rubble as on flat ground (about 0.065).
 
-**Not yet tested:**
-- hazard ground, which the rough policy still crosses poorly.
+**Hazard ground (stress test).** `scripts/mujoco/mj_run_hazard.py 100 4` (`runs/mj_hazard.csv`): the planner and MPC ignore hazards (`hazard_aware_planner=False`), 100 sites, rough policy on the rubble heightfield, confidence 0.7, pad 0.25 m.
+
+| Plant | Variant | Score | Rescue rate | Episodes with hazard entry | Episodes with clearance violation | Hazard steps per episode | Min. distance | Falls |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Unicycle | full | 0.711 | 0.88 | 0.00 | 0.00 | 0 | 2.37 | - |
+| Unicycle | no filter | 0.720 | 0.91 | 0.58 | 0.66 | 339 | 0.01 | - |
+| Go2, rubble, rough policy | full | 0.623 | 0.83 | 0.00 | 0.00 | 0 | 2.24 | 0 |
+| Go2, rubble, rough policy | no filter | 0.569 | 0.74 | 0.51 | 0.52 | 1,670 | 0.01 | 0 |
+
+The filter alone keeps the robot out of hazards (0 entries in 100 sites on both plants) and keeps the survivor clearance. Without it, 51% of Go2 episodes enter a hazard, and those episodes spend far longer there than the unicycle's (1,670 steps vs 339 per episode on average; the cause was not examined), and score drops 0.054 below the filtered run. No falls were logged in either Go2 variant. Not tested: a policy that crosses hazard ground reliably.
 
 ### Closing the open issues: metrics and results
 
