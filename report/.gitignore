@@ -1,0 +1,8 @@
+# Ignore everything in report/ except the sources (LaTeX build output, PDFs, logs, ...)
+*
+!.gitignore
+!Makefile
+!README.md
+!*.tex
+!*.bib
+!*.cls

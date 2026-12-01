@@ -26,15 +26,3 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Report build artifacts
-report/*.pdf
-report/*.bbl
-report/*.nav
-report/*.snm
-report/*.aux
-report/*.log
-report/*.out
-report/*.toc
-report/*.blg
-report/*.fls
-report/*.fdb_latexmk
