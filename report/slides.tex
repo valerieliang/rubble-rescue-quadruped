@@ -1,0 +1,330 @@
+\documentclass[aspectratio=169,14pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\graphicspath{{figures/}}
+
+% Okabe-Ito colorblind-safe accents
+\definecolor{oiblue}{RGB}{0,114,178}
+\definecolor{oiorange}{RGB}{213,94,0}
+\definecolor{oigreen}{RGB}{0,128,96}
+\setbeamercolor{structure}{fg=oiblue}
+\setbeamercolor{frametitle}{fg=oiblue}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber\hspace{1em}\vspace{4pt}}
+\setbeamertemplate{itemize items}[circle]
+\newcommand{\st}{\textsuperscript{$*$}}
+\newcommand{\key}[1]{\textcolor{oiorange}{\textbf{#1}}}
+
+\title{Drone-Informed, Priority-Aware\\Search and Rescue with a Quadruped}
+\author{Valerie Liang \and Sahil Patel}
+\institute{Human-Centered Robotics: Models and Algorithms}
+\date{Fall 2026}
+
+\begin{document}
+
+% 1
+\begin{frame}[plain]
+\titlepage
+\note{About 30 seconds. Simulation study of a Go2 quadruped guided by a drone prior. We open with the safety result because it is the strongest finding, then go through the other four questions.}
+\end{frame}
+
+% 2 Lead: Q3
+\begin{frame}{Lead result (Q3): zero clearance violations}
+\begin{columns}[c]
+\begin{column}{0.40\textwidth}
+\centering
+\includegraphics[height=0.8\textheight,width=\linewidth,keepaspectratio]{closed_loop/rollout_site_074.pdf}
+\end{column}
+\begin{column}{0.55\textwidth}
+Site 74, same detections, localization noise 0.5~m:
+\begin{itemize}
+\item \key{No filter:} min distance 0.04~m, 74 steps inside 1~m, 8 of 8 rescued
+\item \key{CBF filter:} min distance 2.49~m, no violations, 8 of 8 rescued
+\end{itemize}
+Over 4{,}000 filtered episodes: \key{0 violations}, against 44--61\% of unfiltered episodes.
+\end{column}
+\end{columns}
+\note{One site, same drone detections. Without the filter the robot passes within 0.04 m of a survivor and spends 74 steps inside the 1 m clearance. With the filter the minimum distance is 2.49 m. Both rescue all 8. The aggregate: zero violations in over 4,000 filtered episodes versus 44 to 61 percent of unfiltered episodes. Cost: later slides.}
+\end{frame}
+
+% 3 Problem
+\begin{frame}{Problem and approach}
+\centering
+\includegraphics[width=0.88\textwidth]{pipeline.pdf}
+\vspace{2pt}
+
+\begin{itemize}
+\item Drone prior $\rightarrow$ search ($\sim$1~Hz) $\rightarrow$ approach MPC with legibility term (10~Hz) $\rightarrow$ CBF safety filter (10~Hz)
+\end{itemize}
+\note{After a collapse a simulated drone gives a list of likely survivors with position noise, misses, false positives and a triage class. Three layers: priority-weighted search at about 1 Hz, MPC approach with a legibility term at 10 Hz, and a CBF safety filter at 10 Hz. Five research questions follow, one slide group each.}
+\end{frame}
+
+% 4 Q1
+\begin{frame}{Q1: the prior is worth about $3\times$ at $\sigma=3$~m}
+\centering
+\includegraphics[width=0.96\textwidth]{metrics/q1_sigma.png}
+
+Score 0.73 (prior + priority) vs.\ 0.23 (coverage) at $\sigma=3$~m; equal at 15~m (0.26 vs.\ 0.23); worse at 25~m (0.10). 40 sites per point.
+\note{Score is oracle-normalized. At sigma 3 m the prior scores 0.73 against 0.23 for coverage. The gain shrinks steadily: at 15 m it only matches coverage, at 25 m it is worse than no prior. Forty sites per point, bands are 95 percent intervals.}
+\end{frame}
+
+% 5 Q1 heatmap
+\begin{frame}{Q1: break-even at roughly 15--25~m of position noise}
+\begin{columns}[c]
+\begin{column}{0.45\textwidth}
+\centering
+\includegraphics[width=\linewidth]{metrics/q1_heatmap.png}
+\end{column}
+\begin{column}{0.45\textwidth}
+\begin{itemize}
+\item Break-even shifts to larger $\sigma$ as false positives increase
+\item Position noise limits the prior, not clutter: 20 false positives per site still score 0.46, twice coverage
+\end{itemize}
+\end{column}
+\end{columns}
+\note{Prior minus coverage over noise and false positives, 40 sites per cell. Blue means the prior helps. Break-even is around 15 to 25 m. At low noise extra false positives cost up to about 0.35 of score, but even 20 per site leave the score at 0.46.}
+\end{frame}
+
+% 6 Q2
+\begin{frame}{Q2: small gain, only at $\geq 90\%$ class accuracy}
+\centering
+\includegraphics[width=0.9\textwidth]{metrics/q2_class.png}
+
+Score difference at 100\% accuracy: $+0.026 \pm 0.015$ (160 sites). At 40--80\%: no detectable gain.
+\note{Priority minus nearest-first, paired over 160 sites. Only the 90 and 100 percent points exclude zero, and those intervals are not corrected for five comparisons. Even at 100 percent the gain is about 3 points of normalized score. Most of the benefit comes from the prior, not the ordering.}
+\end{frame}
+
+% 6b Q2 why
+\begin{frame}{Q2: why ordering is null, and what fixes it}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Weights (stable/urgent/critical) & 80\% labels & 90\% & 100\%\\
+\midrule
+1/2/4 (default) & $+.013 \pm .014$ & $+.018 \pm .014$\st & $+.026 \pm .015$\st\\
+1/4/16 & $+.009 \pm .028$ & $+.034 \pm .026$\st & $+.057 \pm .025$\st\\
+1/8/64 & $+.011 \pm .036$ & $+.046 \pm .034$\st & $+.091 \pm .033$\st\\
+1/16/256 & $+.012 \pm .042$ & $+.052 \pm .041$\st & $+.105 \pm .039$\st\\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\normalsize
+Priority minus nearest-first score, 160 sites per cell.
+\begin{itemize}
+\item Not the horizon: sweeping $T$ (100--600~s) and survivors (3--8) leaves ordering null
+\item \key{Decay cancels the weights:} a critical survivor is worth less than a stable one after 173~s; mean rescue time is 190~s
+\item Faster decay hurts: critical survivors reached 77~s \emph{later}
+\item Larger weights help only with accurate labels; null at 80\%
+\end{itemize}
+\note{We first tested whether T is too long: sweeping T from 100 to 600 s and 3 to 8 survivors leaves ordering null, so that is not the reason. The reason is the reward: with weights 1 2 4 and decays 0.002 0.005 0.01 per second, a critical survivor is worth less than a stable one after 173 seconds, and the mean rescue time is about 190 s. Making survivors decay faster does not help and reaches critical survivors 77 s later. Raising the weights so they outlast the decay does: gain grows to 0.105 at 100 percent labels with 1/16/256 weights, critical survivors reached 30 to 40 s sooner. At 80 percent labels it stays null at every weight because bigger weights amplify label errors too. This is a sensitivity analysis of an assumed reward, not evidence about real triage. 12 cells, uncorrected.}
+\end{frame}
+
+% 6c retention
+\begin{frame}{Track retention fixes dropped tracks}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\centering
+\includegraphics[width=\linewidth]{metrics/retention.png}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{itemize}
+\item \key{keep} a track until its $2\sigma$ region is searched; two other remedies: no effect
+\item $\sigma=3$~m: rescue rate $+0.05$, score $+0.033 \pm 0.017$\st
+\item $\sigma=25$~m: 0.27 vs.\ 0.23 coverage
+\item \key{Did not carry over} to the 10~Hz stack: $-0.033 \pm 0.019$\st at 15~m
+\end{itemize}
+\end{column}
+\end{columns}
+\note{Dropped tracks were the largest failure from sigma 3 m up. Three remedies: resume the sweep near the robot, search the largest unobserved region, and keep a track until its 2-sigma region has been searched. Only keep helps; the other two change behaviour only after every track is dropped. Gains hold on 160 fresh sites and grow with noise. Caveat: wired into the closed-loop stack with the 10 m sensor, it does not help, and is slightly worse at 15 m. A plausible cause is that the robot holds a retained track at the edge of the safety region instead of searching its disc; we did not investigate. Safety is unaffected.}
+\end{frame}
+
+% 7 Q3 noise
+\begin{frame}{Q3: cost within noise at confidence 0.7}
+\centering
+\includegraphics[width=0.96\textwidth]{closed_loop/q3_uncertainty.png}
+
+Violations 0.00 (filtered) vs.\ 0.44--0.61 (unfiltered). Score difference between $-0.016$ and $-0.003$, all intervals include zero. 100 sites per point, fixed stack.
+\note{Violation fraction with the filter is 0.00 at every localization noise level; without it 0.44 to 0.61. Paired score differences at confidence 0.7 sit between minus 1.6 and minus 0.3 points and every interval includes zero. The loss from localization uncertainty itself, 0.75 down to 0.57, is larger than the filter's cost.}
+\end{frame}
+
+% 8 Q3 confidence
+\begin{frame}{Q3: lower confidence is free, given fixed margins}
+\centering
+\includegraphics[width=0.62\textwidth]{closed_loop/q3_confidence.png}
+
+0 violations and 0 hazard entries in 1800 further episodes (300 sites each); min distance never below 2.1~m vs.\ 1~m required.
+\note{At confidence 0.9, the previous default, the filter cost 1 to 5 points of score. At 0.7 no difference is detectable. The lower confidence is free because the fixed margins already keep the robot clear: 1 m clearance, tracking-error pad, control-point offset. With a smaller margin the confidence level would matter again. This is the first thing to stress in future work.}
+\end{frame}
+
+% 9 Q4 accuracy
+\begin{frame}{Q4: 87\% accurate, about 3~s to settle}
+\centering
+\includegraphics[width=0.66\textwidth]{closed_loop/q4_ablations.png}
+
+Communication oracle 97\%; no inference 35\%; first sighting to correct state: 3.2~s. Accuracy drops to 0.56 when all mobile survivors are erratic.
+\note{Default config. Accuracy falls as survivors move out of model: 0.87 with no erratic survivors, 0.74 with half, 0.56 with all. The flat prompt-reliability panel is because default-scene score is insensitive to inference quality, not because reliability has no effect.}
+\end{frame}
+
+% 10 Q4 triage
+\begin{frame}{Q4: inference is worth about half a point}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Sites & $n$ & No-inf. & Full (inference) & Global bound\\
+\midrule
+Original & 200 & 0.669 & $+0.003 \pm 0.008$ & $+0.017 \pm 0.018$\\
+Fresh & 500 & 0.657 & $+0.007 \pm 0.004$\st & $+0.024 \pm 0.011$\st\\
+Pooled & 700 & 0.661 & $\mathbf{+0.006 \pm 0.004}$\st & $+0.022 \pm 0.009$\st\\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\normalsize
+Triage regime, 8 survivors, $T=300$~s; state-weighted score minus no inference.
+
+\vspace{4pt}
+\key{Small but just detectable: about half a point, at most a quarter of the perfect-knowledge bound.} Default scene: $-0.001 \pm 0.001$.
+
+It was null on the earlier stack ($+0.004 \pm 0.004$) and at 200 sites, so we do not lean on it.
+\note{The replication table in the writeup, T equals 300 s, state-weighted score minus the no-inference baseline. These are fixed-stack numbers, after the two Go2 fixes. The original 200 sites gave plus 0.003 plus or minus 0.008; 500 fresh sites gave plus 0.007 plus or minus 0.004; pooled over 700 it is plus 0.006 plus or minus 0.004, just detectable but uncorrected for multiple comparisons. On the earlier stack it was null. The in-range oracle column is omitted. Default scene: minus 0.001 plus or minus 0.001. The triage effect rests on uncalibrated modelling choices.}
+\end{frame}
+
+% 11 Q5
+\begin{frame}{Q5: legibility trades approach time for identification}
+\centering
+\includegraphics[width=0.9\textwidth]{closed_loop/q5_legibility.png}
+
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+& Time (s) & Cost obs. & Head obs. & Learned\\
+\midrule
+No legibility & 19.3 & 0.77 & 0.78 & 0.89\\
+Cost, $\lambda=300$ & 25.7 (+33\%) & 0.91 & 0.81 & 0.94\\
+Heading, $\lambda_{\text{head}}=3$ & 20.2 (+5\%) & 0.83 & 0.83 & 0.94\\
+\bottomrule
+\end{tabular}
+\note{Mean P(true goal) for three simulated observers, 100 scenarios, mobile survivor. Both terms raise identification for all three observers; the cost term costs 33 percent more approach time, the heading term 5 percent. The cost-model observer is partly by construction. These are simulated observers, not people.}
+\end{frame}
+
+% 11b Go2 + sudden threat
+\begin{frame}{Full Go2 in MuJoCo: safety carries over, one weak spot}
+\footnotesize
+\begin{itemize}
+\item 100 sites, both plants: \key{0 violations}, 0 hazard entries, no falls; closest approach 2.39~m (unicycle), 2.41~m (Go2); 59\% of unfiltered episodes violate
+\item \key{Sudden threat} (estimate appears 1.5--6~m ahead): at the stack's 1~Hz update 9 of 1,440 runs within 1~m, all at 1.5~m and 1~m/s; none from 2~m (\emph{stand-alone filter, no detection delay; through the full stack 79 of 1,440 violate, up to 2.5--3~m at full speed})
+\item Fresh-track confidence 0.99: removes 3 of those 9 (and 93 of 103 if never corrected) for $-0.003$ score; $-0.18$ on every track. Off by default; \key{superseded} by the 10~Hz fast path with a 3-detection gate, now the default (next slide)
+\item \key{Physical rubble} (100 sites, rough-terrain policy): 0 violations, no falls; the flat-trained policy falls in 42 of 100
+\item Also 0 at noise 1--2~m, pad 0.40~m, or confidence 0.01 with no pad; violations only when the 1~m clearance is cut below about 0.5~m
+\end{itemize}
+\note{Rubble: the Go2 ground is now a heightfield from the site's rubble and hazard regions, 0 to 6 cm and 0 to 10 cm, and the policy was retrained on rough terrain. The 95 percent tracking error on rubble falls from 0.59 m to 0.36 m, still above the 0.25 m pad, but the fixed margins keep the robot 2.4 m from survivors and there were no violations in 100 episodes. The flat-trained policy fell in 42 of 100 episodes, the rough-trained one in none, and the rough Go2 scores 0.068 below the unicycle, the same gap as on flat ground. We then varied noise to 1 and 2 m and raised the pad to 0.40 m: still no violations, 59 to 63 percent unfiltered, and the pad changed nothing because the robot stays far from survivors. Shrinking the margins: confidence 0.01 and no pad still gave no violations, and the score did not change. Violations only appeared when the 1 m clearance itself was cut, 11 percent at 0.4 m, 25 percent at 0.25 m, 33 percent at 0. So the pad and the ellipse are slack, and the 1 m clearance is what holds. The Q3 result held on the Go2 on 100 sites, 400 episodes: zero violations and zero hazard entries on both plants, against 59 percent unfiltered. The Go2 scores 0.064 plus or minus 0.015 lower with or without the filter, because it walks slower than commanded, not because of the filter. The sudden-threat test removes the head-on test's advantage that the survivor is known from the start: the robot walks with no survivor known and an estimate appears 1.5 to 6 m ahead. Correction: an earlier version of this slide said re-detection at 10 Hz was as in the stack. It is not; the stack's belief updates at 1 Hz. At 10 Hz no run came within 1 m, but at 1 Hz 9 of 1,440 runs did, all with the estimate appearing 1.5 m ahead at 1 m/s, where the barrier is already breached when the survivor appears. If the first noisy estimate is never corrected the filter keeps 2.3 to 2.5 m from the estimate, so a first sighting wrong by more than about 1.3 m toward the robot can put it inside 1 m: 103 of 1,440 runs. A higher confidence on fresh tracks, fewer than 5 detections fused, cuts that to 10 and the 1 Hz case from 9 to 6, at minus 0.003 score on rubble; applied to every track the same confidence costs minus 0.18 score. We left it off by default because it only removes 3 of 1,440 violations at the real update rate. Compute: a 10 Hz control step costs about 0.3 ms, 0.3 percent of its budget, for the planning stack only on a laptop, not a robot processor.}
+\end{frame}
+
+% 11c Go2 on rubble
+\begin{frame}{Go2 on physical rubble: site 74}
+\centering
+\includegraphics[width=0.98\textwidth]{mujoco/go2_rubble_site_074.png}
+
+\small 7 of 8 rescued, no fall, closest approach 2.54~m (1~m required). Policy retrained on rough terrain; the flat-trained policy fell in 42 of 100 episodes.
+\note{Site 74 on the heightfield: rubble cells 0 to 6 cm, hazard cells 0 to 10 cm, drawn as translucent boxes over the real terrain on the left. Middle: the robot walking over the rubble. Right: the closest approach to a survivor, 2.54 m against the 1 m clearance. Overlays are only for the figure. Across 100 sites: zero violations, no falls with the rough policy.}
+\end{frame}
+
+% 11d Margin sweep
+\begin{frame}{On rubble, the required clearance is what holds}
+\centering
+\includegraphics[width=0.98\textwidth]{mujoco/rubble_margins.png}
+
+\small Confidence 0.01 and no pad, so $d_{\mathrm{clear}}$ is the only margin left. Violations only below 0.5~m; closest approach $= d_{\mathrm{clear}}+\epsilon+2\ell$ exactly ($\ell$ = control-point offset 0.25~m).
+\note{Rough policy on rubble, 100 sites per point. With confidence 0.01 and no tracking pad the only margin left is the required clearance. Down to 0.5 m there are no violations; at 0.4 m, 11 percent of episodes violate, at 0.25 m 25 percent, at 0 m 33 percent. Right: the closest approach follows the required clearance plus about half a metre, which we later decomposed exactly: the control-point offset enters the barrier once and the head-on geometry once more, so closest approach is the clearance plus the tracking pad plus twice the offset, with zero overshoot at offsets up to 0.25 m. The gray circles at 1.0 m are the other confidence and pad settings, all between 1.66 and 2.41 m. Takeaway: the pad, the ellipse and the noise level were slack in these runs, so they do not show that a measured tracking error is the right pad; the 1 m clearance is what keeps the robot out.}
+\end{frame}
+
+% 12 Recommended
+\begin{frame}{Recommended configuration}
+\begin{itemize}
+\item Prior + priority-weighted search ($k=1$); track retention in the search simulator only
+\item Hazard-aware planner + CBF filter at confidence 0.7
+\item No 10~Hz measurement fusion
+\item State inference: optional (about half a point when capacity-limited)
+\item Legibility: only when a human observer matters
+\end{itemize}
+\note{Summary of the defaults. Measurement fusion lowered the filtered score (0.48 vs 0.59 at sigma_meas 1.0) and is off. Inference is accurate but showed no detectable score gain. Legibility costs approach time, so use it when someone is watching.}
+\end{frame}
+
+% 11d Closing pass
+\begin{frame}{Closing pass: what changed, what held}
+\footnotesize
+\begin{itemize}
+\item \key{Fast path + gate 3} (now default): sudden-threat violations 111 $\to$ 20 of 2,160 (gate 1: 13); clutter cost at 2 false detections/s within 4~m $-0.245 \to -0.005\pm0.008$
+\item \key{Headline results unchanged} under the new default (reruns of Q3, Q4, Q5, Go2): scores within 0.012, clearance within 0.06~m, no new violations
+\item \key{Go2 pad}: 0 violations in 1,440 head-on runs, so the pad never bound; observed 1~s gap 95th percentile 0.19~m flat, 0.71--0.89~m rubble
+\item \key{Margins cost score only at short confirm range}: at 2~m, stock margins rescue 16\%, tight 86\% (slack $+0.54$~m), minimum 92\% with 4 of 60 violating
+\item \key{Noise sweep}: no filter violates in 70--75\% of runs at every noise level; a disc-only MPC and the full stack violate in none, so it cannot show the filter's extra value. \key{Sudden threat does}: 20 vs 81 (disc-only MPC) vs 217 (MPC alone) of 2,160
+\end{itemize}
+\note{Metrics for all of these: violation rate with Wilson interval, violation-seconds, closest-approach slack, paired score difference, score cost per point of violation removed, speed for zero violations, observed tracking gap.}
+\end{frame}
+
+% 11e Filter vs disc-only MPC
+\begin{frame}{Does the filter beat a disc-only MPC?}
+\small
+\centering
+\begin{tabular}{lccc}
+\toprule
+Sudden threat, runs with a violation (of 2,160) & Unicycle & Go2 & Total\\
+\midrule
+MPC + CBF filter (default) & 17 & 3 & \key{20}\\
+Disc-only MPC, same fast tracks, no QP & 69 & 12 & 81\\
+MPC alone, belief discs only & 157 & 60 & 217\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\begin{itemize}
+\item Gap is at a 1.5~m first sighting and high speed: unicycle at 1~m/s 10 vs 31 of 60; Go2 at 1~m/s 0 vs 12. At 2.5~m and beyond, 3 vs 0 (too few to separate)
+\item \key{Head-on, exact estimate: no difference.} 1,280 runs, none inside 1~m; the soft disc ends at most 0.14~m closer
+\end{itemize}
+\note{The disc-only MPC gets the same gated 10 Hz tracks as the filter, as soft keep-out discs of the same radius, and drops only the CBF-QP; this is the fair comparison, because MPC alone sees belief discs only, at 1 Hz. The filter's hard constraint is worth about a factor of four at the same information, 20 against 81. Head-on does not separate them because the controller starts 6 m out and has room to react; the sudden-threat sweep is where braking in time matters. Not tested: other MPC disc weights or horizons, and noisy estimates head-on. At 2.5 m the filter had 3 violations and the disc MPC none; counts that small are noise.}
+\end{frame}
+
+% 13 Limitations
+\begin{frame}{Limitations}
+\footnotesize
+\begin{itemize}
+\item Everything is simulation
+\item Mostly a reduced-order unicycle; full Go2 checked for Q3 only; hazard ground untested beyond the filter avoiding it
+\item Parametric drone noise, not image-derived
+\item Simulated observers, not people
+\item Triage handling times, decay and self-evacuation are uncalibrated modelling choices
+\item The ``free'' lower confidence rests on the 1~m clearance (on rubble: holds with no pad, fails below about 0.5~m clearance)
+\item Retention helps in the search simulator, not the closed-loop stack; a close first sighting (1.5~m ahead at 1~m/s) can still beat the filter (a speed limit: 0.5~m/s on the unicycle, at a third of the score)
+\item Filter beats a disc-only MPC only at late sightings (none head-on; MPC weights not tuned); repeating phantoms, a Go2 lateral pass at speed and occlusion-aware slowdown untested
+\end{itemize}
+\note{State these plainly. The Q4 triage effect is small and should not be read as a measured benefit for real triage.}
+\end{frame}
+
+% 14 Future work
+\begin{frame}{Future work, in priority order}
+\begin{enumerate}
+\item Find out why retention did not transfer to the closed-loop stack (log where the robot parks, compare with the search simulator)
+\item Test the \texttt{full\_far} variant in the triage regime (prompt at 10~m instead of 6~m, 3~s motion window instead of 5~s)
+\item Image-derived detections
+\item A small human study for Q5
+\end{enumerate}
+\note{Smaller margins and the fresh-track confidence are done (see the Go2 slide). The close first sighting stays first because it is the one known way to beat the filter at the default settings, but a larger region does not fix it.}
+\end{frame}
+
+% 15 Backup
+\begin{frame}{Backup: why survivors are lost}
+\centering
+\includegraphics[height=0.8\textheight]{path_planning/cases_grid.png}
+\note{Backup. Six seeded sites that each isolate one failure of the prior: misses (A, B), position error (C), false positives (D), priority vs nearest-first (E, F). They illustrate mechanisms and are not a sample. At sigma 3 m, of 117 unrescued survivors 38 percent were not reported and 54 percent were dropped tracks.}
+\end{frame}
+
+\end{document}
