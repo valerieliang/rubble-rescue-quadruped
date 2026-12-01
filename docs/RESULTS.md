@@ -806,6 +806,10 @@ On physical rubble (a heightfield, with a policy retrained on rough terrain) the
 
 The filter alone keeps the robot out of hazards (0 entries in 100 sites on both plants) and keeps the survivor clearance. Without it, 51% of Go2 episodes enter a hazard, and those episodes spend far longer there than the unicycle's (1,670 steps vs 339 per episode on average; the cause was not examined), and score drops 0.054 below the filtered run. No falls were logged in either Go2 variant. Not tested: a policy that crosses hazard ground reliably.
 
+![Hazard stress test, filter on vs off](../figures/mujoco/hazard_stress.png)
+
+(`scripts/figures/plot_hazard.py`; left: episodes with a hazard entry or clearance violation; right: score.)
+
 ### Closing the open issues: metrics and results
 
 **Metrics reported from here on** (`rescue/scorecard.py`; every safety run uses the same ones, so tests can be compared):
