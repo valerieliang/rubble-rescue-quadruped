@@ -105,6 +105,7 @@ docs/
   RESULTS.md       #   full results, tables, design log, limitations, future work
   sim.md           #   simulators, policy training, MuJoCo reproduction
   INTERFACES.md    #   module contracts
+report/            # final report + slides (LaTeX sources)
 figures/           # committed figures
 ```
 
@@ -155,3 +156,4 @@ Retraining the locomotion policy needs Linux or WSL2 with an NVIDIA GPU; see [`d
 - Full results, tables and figures: [`docs/RESULTS.md`](docs/RESULTS.md)
 - How the simulators fit together and how to reproduce the MuJoCo work: [`docs/sim.md`](docs/sim.md)
 - Module interfaces: [`docs/INTERFACES.md`](docs/INTERFACES.md)
+- Final report and slides (LaTeX): [`report/`](report/)
