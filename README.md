@@ -60,7 +60,6 @@ All numbers are means over 40-200 simulated sites; full tables, confidence inter
 
 Baselines used: (1) coverage search with no prior, (2) prior with nearest-first ordering, (3) no safety filter, (4) no state inference, (5) an oracle that learns state by communication.
 
-
 ![Rescue demo](figures/rescue_demo.gif)
 
 *One closed-loop episode on a random collapse site: the Go2 (blue) works through six
@@ -150,6 +149,15 @@ $env:PYTHONPATH="."; python scripts/experiments/ctrl_stats.py
 ```
 
 Raw per-site results are git-ignored, so rerun a script to regenerate them. The remaining commands (Q4 triage, consistency check, every MuJoCo experiment) are listed in the [reproduction section of `docs/RESULTS.md`](docs/RESULTS.md#setup) and in [`docs/sim.md`](docs/sim.md).
+
+Regenerate the demo GIF (about 30 s):
+
+```
+$env:PYTHONPATH="."; python scripts/figures/render_gif.py
+```
+
+Options: `--seed N` for a fixed site, `--min-survivors 8` for a busier one, `--variant no_cbf` to
+see the run without the safety filter, `--out path.gif` to change the output file.
 
 ### Optional: MuJoCo Go2
 
