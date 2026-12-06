@@ -10,25 +10,26 @@ After a collapse, a drone flies over the site once and reports a list of *likely
 
 ## Glossary
 
-| Term | Meaning |
-| --- | --- |
-| Site | One randomly generated collapse scene: a rectangular area with rubble (slow to cross), hazard zones (avoid), 3-8 survivors and a robot start point. A seed reproduces it exactly. |
-| Aerial prior | The drone's one-time list of detections: noisy positions, possible misses and false alarms, and a possibly wrong class label. |
-| Triage class | Urgency of a survivor: *critical*, *urgent* or *stable*. Weights 4 / 2 / 1; critical survivors also "decay" (lose value) fastest. These are modelling choices, not medical facts. |
-| Survivor state | What the survivor is doing: *unresponsive*, *trapped*, or *mobile*. Hidden from the robot; it must infer it from how they move and respond to prompts. |
-| Belief / track | The robot's probabilistic estimate of where each survivor is (a "track" is one candidate survivor with a position, uncertainty and a probability that it really exists). |
-| Rescued / reached | A survivor counts as rescued when the robot gets within a set distance (the *rescue radius*) of them. |
-| Score (oracle-normalized) | Urgency-weighted, time-discounted rescues, divided by what a perfect-knowledge planner would get on the same site. 1.0 is perfect; 0.0 is nothing. |
-| Rescue rate | Fraction of survivors reached within the time limit T (600 s unless stated). |
-| Time to critical | Average time at which critical survivors are reached (T is counted for any not reached). |
-| Sigma (position noise) | Standard deviation, in metres, of the drone's position error. Larger means a worse prior. |
-| Clearance / violation | Robots must stay at least 1 m from every survivor. A *clearance violation* is the robot centre coming within 1 m of one (judged against true positions, not the robot's belief). |
-| MPC | Model-predictive control: the planner that picks short-horizon motions toward a goal. |
-| CBF safety filter | Control-barrier-function filter: a small optimisation that minimally edits the planner's velocity command so the robot stays outside keep-out regions. |
-| Legibility | How easily an observer can tell where the robot is heading from its motion alone. |
-| Unicycle plant | The simplified robot model (forward speed + turn rate) used for most results. |
-| MuJoCo Go2 | A full physical Go2 model walking with a learned locomotion policy, used for the later checks. |
-| Paired difference | A comparison on the same sites and detections, so site-to-site luck cancels. Reported as mean +/- 95% confidence half-width; "detectable" means the interval excludes zero. |
+
+| Term                      | Meaning                                                                                                                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site                      | One randomly generated collapse scene: a rectangular area with rubble (slow to cross), hazard zones (avoid), 3-8 survivors and a robot start point. A seed reproduces it exactly. |
+| Aerial prior              | The drone's one-time list of detections: noisy positions, possible misses and false alarms, and a possibly wrong class label.                                                     |
+| Triage class              | Urgency of a survivor: *critical*, *urgent* or *stable*. Weights 4 / 2 / 1; critical survivors also "decay" (lose value) fastest. These are modelling choices, not medical facts. |
+| Survivor state            | What the survivor is doing: *unresponsive*, *trapped*, or *mobile*. Hidden from the robot; it must infer it from how they move and respond to prompts.                            |
+| Belief / track            | The robot's probabilistic estimate of where each survivor is (a "track" is one candidate survivor with a position, uncertainty and a probability that it really exists).          |
+| Rescued / reached         | A survivor counts as rescued when the robot gets within a set distance (the *rescue radius*) of them.                                                                             |
+| Score (oracle-normalized) | Urgency-weighted, time-discounted rescues, divided by what a perfect-knowledge planner would get on the same site. 1.0 is perfect; 0.0 is nothing.                                |
+| Rescue rate               | Fraction of survivors reached within the time limit T (600 s unless stated).                                                                                                      |
+| Time to critical          | Average time at which critical survivors are reached (T is counted for any not reached).                                                                                          |
+| Sigma (position noise)    | Standard deviation, in metres, of the drone's position error. Larger means a worse prior.                                                                                         |
+| Clearance / violation     | Robots must stay at least 1 m from every survivor. A *clearance violation* is the robot centre coming within 1 m of one (judged against true positions, not the robot's belief).  |
+| MPC                       | Model-predictive control: the planner that picks short-horizon motions toward a goal.                                                                                             |
+| CBF safety filter         | Control-barrier-function filter: a small optimisation that minimally edits the planner's velocity command so the robot stays outside keep-out regions.                            |
+| Legibility                | How easily an observer can tell where the robot is heading from its motion alone.                                                                                                 |
+| Unicycle plant            | The simplified robot model (forward speed + turn rate) used for most results.                                                                                                     |
+| MuJoCo Go2                | A full physical Go2 model walking with a learned locomotion policy, used for the later checks.                                                                                    |
+| Paired difference         | A comparison on the same sites and detections, so site-to-site luck cancels. Reported as mean +/- 95% confidence half-width; "detectable" means the interval excludes zero.       |
 
 ## How the system works
 
@@ -48,15 +49,23 @@ Goal: maximise `E[ sum_i w_i * exp(-lambda_i * t_i) * 1[t_i <= T] ]` (urgency-we
 
 All numbers are means over 40-200 simulated sites; full tables, confidence intervals and caveats are in [`docs/RESULTS.md`](docs/RESULTS.md).
 
-| # | Question | Short answer |
-| --- | --- | --- |
-| Q1 | How much does the drone prior help vs. searching with no prior, and when does it stop helping? | A lot when accurate: score 0.73 vs 0.23 (about 3x) at sigma 3 m. The benefit disappears around sigma 15 m and reverses at 25 m. False alarms matter much less than position error. |
-| Q2 | Does searching by urgency reach critical survivors sooner than just going to the nearest one? | Only slightly, and only when class labels are nearly always right (about +0.03 score at 100% label accuracy, nothing detectable at 80%). With the default reward the time decay cancels the class weights. If class weights were much larger than the decay, the gain reaches +0.05 to +0.10. |
+
+| #  | Question                                                                                                                                  | Short answer                                                                                                                                                                                                                                                                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1 | How much does the drone prior help vs. searching with no prior, and when does it stop helping?                                            | A lot when accurate: score 0.73 vs 0.23 (about 3x) at sigma 3 m. The benefit disappears around sigma 15 m and reverses at 25 m. False alarms matter much less than position error.                                                                                                                                                     |
+| Q2 | Does searching by urgency reach critical survivors sooner than just going to the nearest one?                                             | Only slightly, and only when class labels are nearly always right (about +0.03 score at 100% label accuracy, nothing detectable at 80%). With the default reward the time decay cancels the class weights. If class weights were much larger than the decay, the gain reaches +0.05 to +0.10.                                          |
 | Q3 | Can a safety filter that uses the belief's uncertainty eliminate clearance violations, and what does it cost as localization noise grows? | Yes. Zero violations in thousands of filtered episodes, versus 44-61% of episodes with a violation without the filter. At the default setting the score cost is within noise. This also held on a full Go2 model, including on physical rubble. One weak spot remains: a survivor first sensed less than about 3 m away at full speed. |
-| Q4 | How fast and accurately can survivor state be inferred, and does it help? | State is inferred 87% correctly on average, about 3 s after first sighting. It does not change the score in the default scene, and helps only a little (about +0.006) when the robot is overloaded and state sets handling time. |
-| Q5 | Does a legibility term let an observer identify the robot's goal sooner, and at what cost? | Yes, for three different simulated observers. A heading-based term costs about +5% approach time; the heavier cost-model term costs about +33%. |
+| Q4 | How fast and accurately can survivor state be inferred, and does it help?                                                                 | State is inferred 87% correctly on average, about 3 s after first sighting. It does not change the score in the default scene, and helps only a little (about +0.006) when the robot is overloaded and state sets handling time.                                                                                                       |
+| Q5 | Does a legibility term let an observer identify the robot's goal sooner, and at what cost?                                                | Yes, for three different simulated observers. A heading-based term costs about +5% approach time; the heavier cost-model term costs about +33%.                                                                                                                                                                                        |
 
 Baselines used: (1) coverage search with no prior, (2) prior with nearest-first ordering, (3) no safety filter, (4) no state inference, (5) an oracle that learns state by communication.
+
+
+![Rescue demo](figures/rescue_demo.gif)
+
+*One closed-loop episode on a random collapse site: the Go2 (blue) works through six
+survivors by urgency and distance, keeping 1 m clear of each until it reaches the
+rescue radius. Dashed circles are the drone's noisy detections.*
 
 ### Headline figures
 
