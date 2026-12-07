@@ -47,16 +47,15 @@ Goal: maximise `E[ sum_i w_i * exp(-lambda_i * t_i) * 1[t_i <= T] ]` (urgency-we
 
 ## Research questions and short answers
 
-All numbers are means over 40-200 simulated sites; full tables, confidence intervals and caveats are in [`docs/RESULTS.md`](docs/RESULTS.md).
+The central question is: **how should a rescue robot act on uncertain, second-hand information about people?** It splits by the three decisions the robot makes.
 
+| #   | Question | Short answer |
+| --- | --- | --- |
+| RQ1 | **Finding people.** How accurate must the drone prior be to beat searching without one, and how should its errors be handled? | At sigma 3 m the score is 0.73 vs 0.23 (about 3x). Used naively, the benefit disappears around sigma 15 m, mostly because reported survivors' tracks are dropped too early. Keeping a track until its region has been searched moves that past 25 m, though not yet in the closed-loop stack. False alarms matter much less than position error. |
+| RQ2 | **Choosing among people.** When does knowing who a survivor is (triage class or inferred state) change the outcome? | Only when it changes the best decision. Ordering by urgency adds nothing detectable at 80% label accuracy, because with the default reward the time decay cancels the class weights; with much larger weights and perfect labels it adds up to +0.10. State is inferred 87% correctly about 3 s after first sighting, but helps only about +0.006, when the robot is overloaded and state sets handling time. |
+| RQ3 | **Approaching people.** Can the robot stay safe around, and readable to, a person it is unsure about, and at what cost? | Keep-outs built from the belief, with a safety filter, gave zero violations in thousands of episodes (a planner that ignores survivors had one in 44-61%), at no detectable score cost. Under noise alone a soft-cost planner with the same keep-outs was also safe; the filter's hard constraint matters when someone is sensed late (20 vs 81 violating runs of 2,160). A heading-based legibility term costs about +5% approach time. This held for safety on a full Go2 model, including on rubble. Weak spot: a survivor first sensed about 1.5 m ahead at speed. |
 
-| #  | Question                                                                                                                                  | Short answer                                                                                                                                                                                                                                                                                                                           |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1 | How much does the drone prior help vs. searching with no prior, and when does it stop helping?                                            | A lot when accurate: score 0.73 vs 0.23 (about 3x) at sigma 3 m. The benefit disappears around sigma 15 m and reverses at 25 m. False alarms matter much less than position error.                                                                                                                                                     |
-| Q2 | Does searching by urgency reach critical survivors sooner than just going to the nearest one?                                             | Only slightly, and only when class labels are nearly always right (about +0.03 score at 100% label accuracy, nothing detectable at 80%). With the default reward the time decay cancels the class weights. If class weights were much larger than the decay, the gain reaches +0.05 to +0.10.                                          |
-| Q3 | Can a safety filter that uses the belief's uncertainty eliminate clearance violations, and what does it cost as localization noise grows? | Yes. Zero violations in thousands of filtered episodes, versus 44-61% of episodes with a violation without the filter. At the default setting the score cost is within noise. This also held on a full Go2 model, including on physical rubble. One weak spot remains: a survivor first sensed less than about 3 m away at full speed. |
-| Q4 | How fast and accurately can survivor state be inferred, and does it help?                                                                 | State is inferred 87% correctly on average, about 3 s after first sighting. It does not change the score in the default scene, and helps only a little (about +0.006) when the robot is overloaded and state sets handling time.                                                                                                       |
-| Q5 | Does a legibility term let an observer identify the robot's goal sooner, and at what cost?                                                | Yes, for three different simulated observers. A heading-based term costs about +5% approach time; the heavier cost-model term costs about +33%.                                                                                                                                                                                        |
+Experiment scripts, figures and [`docs/RESULTS.md`](docs/RESULTS.md) use the earlier five-way labels: RQ1 = Q1 plus track retention, RQ2 = Q2 and Q4, RQ3 = Q3 and Q5.
 
 Baselines used: (1) coverage search with no prior, (2) prior with nearest-first ordering, (3) no safety filter, (4) no state inference, (5) an oracle that learns state by communication.
 
@@ -74,7 +73,7 @@ rescue radius. Dashed circles are the drone's noisy detections.*
 
 ![Q3: violations vs. localization noise](figures/closed_loop/q3_uncertainty.png)
 
-*Clearance violations, score and rescue rate vs. onboard localization noise, with and without the safety filter.*
+*Clearance violations, score and rescue rate vs. onboard localization noise: full stack vs. a baseline with no filter and no survivor keep-outs (labelled "no filter").*
 
 ![Case studies](figures/path_planning/cases_grid.png)
 
@@ -113,7 +112,6 @@ docs/
   RESULTS.md       #   full results, tables, design log, limitations, future work
   sim.md           #   simulators, policy training, MuJoCo reproduction
   INTERFACES.md    #   module contracts
-report/            # final report + slides (LaTeX sources)
 figures/           # committed figures
 ```
 
@@ -173,4 +171,3 @@ Retraining the locomotion policy needs Linux or WSL2 with an NVIDIA GPU; see [`d
 - Full results, tables and figures: [`docs/RESULTS.md`](docs/RESULTS.md)
 - How the simulators fit together and how to reproduce the MuJoCo work: [`docs/sim.md`](docs/sim.md)
 - Module interfaces: [`docs/INTERFACES.md`](docs/INTERFACES.md)
-- Final report and slides (LaTeX): [`report/`](report/)

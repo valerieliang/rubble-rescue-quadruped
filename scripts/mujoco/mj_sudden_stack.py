@@ -15,7 +15,7 @@ away, as in the stand-alone test. Rescue radius is 0 so the robot never "rescues
 the survivor it is not supposed to know about. A patched ``perceive``/``plan`` records the distance at which the
 survivor was first sensed and the distance when the belief first held it, so the latency is measured, not assumed.
 Violation = robot centre within 1 m of the missed survivor at any control step (10 Hz, stricter than 1 Hz samples).
-Variants: fast / fast99 (full with StackConfig.fast_detect: first onboard detection goes to the filter at 10 Hz; fast99 also conf_fresh 0.99), full stack (MPC + CBF filter), no_cbf (MPC alone) and fresh99 (full with StackConfig.conf_fresh=0.99,
+Variants: fast / fast99 (full with StackConfig.fast_detect: first onboard detection goes to the filter at 10 Hz; fast99 also conf_fresh 0.99), full stack (MPC + CBF filter), no_cbf (MPC alone, no survivor keep-outs) and fresh99 (full with StackConfig.conf_fresh=0.99,
 n_fresh=5, to see what that option does when wired through the stack). Plants: unicycle and MuJoCo Go2 (flat).
 Writes runs/mj_sudden_stack.csv.
 """
@@ -105,7 +105,7 @@ VARIANTS_GATE = ("full", "fast", "fast_g2", "fast_g3")    # third argument "gate
 
 
 # third argument "disc": the filter against a disc-only MPC. fast_g3 = default stack (MPC + CBF-QP, gate 3); mpc_g3 = the same
-# gated fast tracks and the same keep-out radii, but only as soft discs in the MPC cost, no CBF-QP; no_cbf = MPC with belief discs only.
+# gated fast tracks and the same keep-out radii, but only as soft discs in the MPC cost, no CBF-QP; no_cbf = MPC with no survivor keep-outs.
 VARIANTS_DISC = ("fast_g3", "mpc_g3", "no_cbf")
 
 

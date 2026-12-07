@@ -18,13 +18,17 @@ Objective: maximize `E[ sum_i w_i * exp(-lambda_i * tau_i) * 1[tau_i <= T] ]` su
 
 ## Research questions
 
-|    | Question                                                                                                                                      |
-| -- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1 | How much does the aerial prior help vs. prior-free coverage, and when does it stop helping?                                                   |
-| Q2 | Does priority-weighted search reach critical survivors sooner than nearest-first?                                                             |
-| Q3 | Can a CBF filter using a high-probability region of the belief eliminate violations, and what does it cost as localization uncertainty grows? |
-| Q4 | How fast and accurately can survivor state (unresponsive / trapped / mobile) be inferred?                                                     |
-| Q5 | Does a legibility term let an observer identify the goal earlier, and at what cost?                                                           |
+**How should a rescue quadruped act on uncertain, second-hand information about people?**
+
+| | Question | Reported below as |
+| --- | --- | --- |
+| RQ1 | **Finding people.** How accurate must the aerial prior be to beat prior-free coverage, and how should the robot treat its errors? | Q1, case studies, track retention |
+| RQ2 | **Choosing among people.** When does knowing who a survivor is (triage class or inferred state) change the outcome? | Q2, Q4 |
+| RQ3 | **Approaching people.** Can the robot stay safe around, and readable to, a person it is unsure about, and what does that cost? | Q3, Q5, MuJoCo Go2 |
+
+The Q1-Q5 labels are kept in the rest of this log, the script names and the figure files.
+
+**What "no filter" means.** The `no_cbf` variant sets `use_cbf=False`, which removes the CBF-QP *and* every survivor keep-out from the MPC and router. Comparisons against it show what using the belief is worth, not what the filter adds. For the filter alone, compare with the disc-only MPC (`apply_filter=False`, Tables 26-27 under [Closing the open issues](#closing-the-open-issues-metrics-and-results)).
 
 Baselines: (1) coverage with no prior, (2) prior with nearest-first, (3) no safety filter, (4) no state inference, (5) communication oracle.
 
@@ -857,7 +861,7 @@ The gate costs 5-7 extra violations in 2,160 (all at 0.75-1 m/s, 1.5-2.5 m) and 
 
 Speed for zero violations at 1.5 m is 0.5 m/s on the unicycle and 1.0 m/s on the Go2, at a cost of a third of the score on the unicycle. The remaining option, slowing only near unexplored ground, needs an occlusion model the simulator does not have; it is not tested.
 
-**Filter against a disc-only MPC.** The "MPC alone" rows above give the MPC only the belief's keep-out discs, which arrive at the 1 Hz plan tick, so they compare the filter with a controller that also knows less. The fair baseline (`StackConfig(apply_filter=False, mpc_fast=True)`) gives the MPC the same gated 10 Hz tracks as the filter, as soft keep-out discs of the same radius, and drops only the CBF-QP.
+**Filter against a disc-only MPC.** The "MPC alone" rows above (`no_cbf`) give the MPC no survivor keep-outs at all, so they compare the filter with a controller that also knows less. The fair baseline (`StackConfig(apply_filter=False, mpc_fast=True)`) gives the MPC the same gated 10 Hz tracks as the filter, as soft keep-out discs of the same radius, and drops only the CBF-QP.
 
 **Table 26.** Sudden-threat runs with a violation, of 2,160 per variant (same sweep as Table 25; `scripts/mujoco/mj_sudden_stack.py 30 W disc`; gate 3 throughout).
 
@@ -865,7 +869,7 @@ Speed for zero violations at 1.5 m is 0.5 m/s on the unicycle and 1.0 m/s on the
 | --- | --- | --- | --- |
 | MPC + CBF filter (default) | 17 | 3 | 20 |
 | disc-only MPC (same fast tracks, no QP) | 69 | 12 | 81 |
-| MPC alone (belief discs only, no `fast_detect`) | 157 | 60 | 217 |
+| MPC alone (`no_cbf`: no keep-outs, no `fast_detect`) | 157 | 60 | 217 |
 
 By first-sighting distance, runs with a violation of 60 per cell, filter / disc-only MPC: at 1.5 m the unicycle has 0 / 6 (0.5 m/s), 6 / 27 (0.75) and 10 / 31 (1.0), and the Go2 has 0 / 0, 1 / 0 and 0 / 12. At 2.0 m only the unicycle at 1.0 m/s differs (0 / 5). At 2.5 m and beyond the disc-only MPC had no violation, and the filter had 3 (one each at unicycle 1.0, Go2 0.75 and Go2 1.0 m/s, all at 2.5 m). Neither variant fell. So the filter's hard constraint is worth about a factor of four over the soft disc at the same information (20 against 81 of 2,160), and the fast path itself accounts for most of the rest (81 against 217). The advantage is concentrated at late sightings (1.5 m) and high speed; it is not uniform, and at 2.5 m the soft disc did slightly better (0 against 3, too few to separate).
 
@@ -918,7 +922,7 @@ Margins now cost score when the confirm range is short: at 2 m the stock margins
 | 1.0 | 0 (0-16%), 0 s, 2.36, 0.702 | 0 (0-16%), 0 s, 2.27, 0.692 | 14 (48-86%), 3.00 s, 0.05, 0.705 |
 | 2.0 | 0 (0-16%), 0 s, 2.37, 0.625 | 0 (0-16%), 0 s, 2.28, 0.637 | 15 (53-89%), 3.23 s, 0.13, 0.666 |
 
-The unfiltered robot violates in 70-75% of runs at every noise level because its path ignores the belief, so noise cannot change it; a closest approach near 0.1 m means it walks through survivors. A baseline that does use the belief (the full stack's MPC with keep-out discs, filter off) is already safe at every noise level (0 of 20, upper bound 16%). So **a noise sweep on this benchmark cannot show the filter protecting more; the filter's value over a disc-only MPC was not measured in the sudden-threat or head-on tests** (the `no_cbf` variant there has no discs either). The full stack costs 0.003-0.04 score against no filter for removing 70-75 points of violation rate (0.0000-0.0005 score per point).
+The unfiltered robot violates in 70-75% of runs at every noise level because its path ignores the belief, so noise cannot change it; a closest approach near 0.1 m means it walks through survivors. A baseline that does use the belief (the full stack's MPC with keep-out discs, filter off) is already safe at every noise level (0 of 20, upper bound 16%). So **a noise sweep on this benchmark cannot show the filter protecting more; the filter's value over a disc-only MPC has to be measured elsewhere** (the sudden-threat and head-on comparisons above). The full stack costs 0.003-0.04 score against no filter for removing 70-75 points of violation rate (0.0000-0.0005 score per point).
 
 **Item 6: where the closest approach comes from** (`scripts/diagnostics/margin_decomp.py 20 W`; 2,160 head-on runs, ideal unicycle, exact estimate). A fit over d_clear, pad, cp_offset (0 to 0.25) and speed gives
 
@@ -930,7 +934,7 @@ The barrier margin includes cp_offset once and the control point sits cp_offset 
 
 **Audit of "matches the stack" claims** (after the 10 Hz claim in Experiments 1-3 was found wrong). Checked against the code: (1) the sudden-threat test (`mj_sudden_threat.py`, `mj_sudden_fresh.py`) is a stand-alone filter test with no sighting-to-belief latency, a guaranteed first detection and a first sighting that lands on a plan tick; it is a best case, not the stack (Table 18e: 79 of 1,440 violate through the stack against 9). Its docstring still said "as the stack's belief does" and is fixed. (2) The head-on test (Table 17) makes no update-rate or belief assumption (exact position, filter at every 10 Hz control step, as in the stack), but it is six runs per row and had no violation with the pad off, so it never tested the pad (Table 23 does). (3) Q3 and the rubble tables run the full stack through `run_episode_ctrl`, so their belief rate is the real one; their violations are counted at every 10 Hz step. (4) `conf_fresh` was described as acting in the stack but was not applied by its filter; fixed, effect 79 to 77 violations (Table 18e). (5) Not re-checked: the other uses of "the stack's" in the Q4-Q5 text, which describe the stack's own runs.
 
-**Open issues after the closing pass.** (a) The slack in Table 26 depends on the confirm range and the standoff rule; other task geometries move the frontier. (b) The pad binds with injected error (Table 23) but not on the simulated Go2 head-on (zero violations in 1,440 runs); a lateral pass at speed is untested. (c) The filter's value over a disc-only MPC is not measured in the sudden-threat or head-on tests. (d) `fast_detect` with gate 3 is now the code default; the headline Q3-Q5 and Go2 results were rerun with it and did not move (see the note after Table 25), though the older sudden-threat tables above were produced with it off. (e) A late sighting at 1 m/s is a speed problem: removing it costs a third of the score on the unicycle, and slowing only near unexplored ground needs an occlusion model that does not exist here.
+**Open issues after the closing pass.** (a) The slack in Table 26 depends on the confirm range and the standoff rule; other task geometries move the frontier. (b) The pad binds with injected error (Table 23) but not on the simulated Go2 head-on (zero violations in 1,440 runs); a lateral pass at speed is untested. (c) The filter beats a disc-only MPC only at late sightings (not head-on), and the disc-only MPC's weight and horizon were not tuned. (d) `fast_detect` with gate 3 is now the code default; the headline Q3-Q5 and Go2 results were rerun with it and did not move (see the note after Table 25), though the older sudden-threat tables above were produced with it off. (e) A late sighting at 1 m/s is a speed problem: removing it costs a third of the score on the unicycle, and slowing only near unexplored ground needs an occlusion model that does not exist here.
 
 Survivors are a crude stand-in for people: three states, constant-speed motion, a fixed response model, and handling times, decay rates and self-evacuation that are modelling choices. The Q4 triage effect is small (+0.006 +/- 0.004 pooled over 700 sites on the fixed stack, not detectable at 200 sites, and +0.004 +/- 0.004 on the earlier stack) and exists only when the robot is capacity-limited and state sets the handling time; it should not be read as a measured benefit for real triage. Locomotion in the main results is a reduced-order unicycle with a measured tracking-error pad. A full Go2 model with a learned policy has been added in MuJoCo (not Isaac Sim, as proposed) and checked for Q3 only, on 100, 40 and 20 sites, on flat ground with rubble kept as a speed cap, plus a 100-site check on a rubble heightfield with a policy retrained on rough terrain, with zero violations and no falls (see above). Two stack fixes made for it (routing around safety regions, letting confirmed tracks fade) are reflected in Tables 6-11, which were rerun on the fixed stack (the Q4 ablation panels and Table 12 were not). The track-retention gain is shown in the Q1-Q2 simulator only and did not carry over to the closed-loop stack (it is off by default there). Priority ordering was null across a grid of horizons and survivor counts, so its small gain is not explained by T being long. Detections are matched to tracks with a wide gate, so two nearby survivors can share one track and one of them can be lost when the other is rescued. The drone detector is parametric noise, not image-derived. The oracle for Q3-Q4 uses survivors' initial positions. The lower-confidence safety result (zero violations at 0.5-0.7) depends on the 1 m clearance and the fixed margins and was checked at three confidence levels and two noise levels, not at every setting. The Q5 observers are simulated people (the learned one is trained on synthetic walkers), not human subjects.
 
@@ -1023,7 +1027,7 @@ Retraining the policy (Linux or WSL2, NVIDIA GPU; full commands, versions and th
 
 ## Future work
 
-Open problems found by the experiments above, in the order planned. The first is done as an option (below); the second has not been started.
+Open problems found by the experiments above, in the order planned. The first is mostly addressed; the second has not been started.
 
-1. **Fix the sudden-threat weak spot. Open, and larger than first measured.** Through the real stack (belief at 1 Hz, MPC, filter) 79 of 1,440 first-sighting runs violate, up to 2.5-3.0 m at full speed (Table 18e), not 9 as the stand-alone test said, because a sighting takes 0.6 s on average to reach the belief. The `conf_fresh` option is now wired into the stack's filter but removes only 2 of the 79 violations (77 with it); its earlier effect was measured on the stand-alone filter. A survivor first seen 1.5 m ahead at 1 m/s is already inside the barrier when the estimate appears; fixing the cases needs earlier detection (use the detection directly in the 10 Hz filter instead of waiting for the next plan tick), a lower speed near unexplored ground, or both; a bigger region cannot help.
+1. **The sudden-threat weak spot. Mostly addressed.** Through the real stack, a first sighting took 0.6 s on average to reach the 1 Hz belief, and 111 of 2,160 runs violated. The 10 Hz first-detection path with a three-detection gate, now the default, cuts that to 20 (Table 25). What remains is mostly a survivor first seen 1.5 m ahead at 0.75-1 m/s; only a lower speed removes it, so slowing near unexplored ground needs an occlusion model.
 2. **Find out why track retention did not transfer to the closed-loop stack.** Retention helps in the search simulator ([Track retention](#track-retention-fixing-the-dropped-track-loss)) but not in the closed-loop Go2 stack. Log where the robot parks and which tracks it holds in the closed-loop runs, compare with the search simulator on the same sites, and see whether the cause is the standoff behavior, the safety regions or the belief's forgetting of stale tracks.
