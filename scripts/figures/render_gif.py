@@ -27,12 +27,11 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from render_site import CLASS_STYLE, HALO, INK, MUTED, SURFACE, draw_detections, draw_regions   # noqa: E402
+from render_site import CLASS_STYLE, INK, MUTED, SURFACE, draw_detections, draw_regions   # noqa: E402
 
 from rescue import ctrl_sim                                                    # noqa: E402
 from rescue.ctrl_behavior import make_site                                     # noqa: E402
 from rescue.drone_prior import PriorConfig, generate_detections                # noqa: E402
-from rescue.interfaces import Priority                                         # noqa: E402
 from rescue.stack import VARIANTS                                              # noqa: E402
 
 DT = 0.1
